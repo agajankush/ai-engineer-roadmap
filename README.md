@@ -26,6 +26,7 @@ uv add <package>                                      # add a dependency
 | --- | ------ | ------- |
 | 01 | [`day01_typed_api_client`](day01_typed_api_client/fetch_users.py) | Typed client for a public JSON API with dataclasses and error handling |
 | 02 | [`day02_numpy`](day02_numpy/loops_vs_vectorized.py) | Cosine similarity, softmax and matmul: Python loops vs NumPy, timed |
+| 03 | [`day03_pandas`](day03_pandas/pandas-cheat-sheet.md) | Pandas basics cheat sheet |
 
 ---
 
@@ -42,6 +43,15 @@ uv add <package>                                      # add a dependency
 **Blockers / questions:**
 **Next:**
 -->
+
+### Day 03 — 2026-11-29 — Pandas basics
+
+**Goal:** Learn the core pandas workflow.
+
+**Notes:** [Pandas cheat sheet](day03_pandas/pandas-cheat-sheet.md). It covers creating and
+loading DataFrames (CSV, Parquet, Excel), inspecting data, filtering, adding and removing
+columns, merging and concatenating, handling nulls, `groupby` and pivot tables, rolling,
+rank and shift, and the PyArrow backend.
 
 ### Day 02 — 2026-11-28 — NumPy fundamentals
 
