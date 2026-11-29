@@ -25,6 +25,7 @@ uv add <package>                                      # add a dependency
 | Day | Folder | Summary |
 | --- | ------ | ------- |
 | 01 | [`day01_typed_api_client`](day01_typed_api_client/fetch_users.py) | Typed client for a public JSON API with dataclasses and error handling |
+| 02 | [`day02_numpy`](day02_numpy/loops_vs_vectorized.py) | Cosine similarity, softmax and matmul: Python loops vs NumPy, timed |
 
 ---
 
@@ -41,6 +42,54 @@ uv add <package>                                      # add a dependency
 **Blockers / questions:**
 **Next:**
 -->
+
+### Day 02 — 2026-11-28 — NumPy fundamentals
+
+**Goal:** Learn NumPy basics, then implement cosine similarity, softmax and matrix multiply
+with and without loops and time both.
+
+**What I learned:**
+- NumPy array basics and indexing.
+- Vectorization vs. Python loops.
+- Matrix multiplication, axis operations (`axis=`, `keepdims=True`) and random sampling
+  (`np.random.default_rng(seed)`).
+- Broadcasting: arithmetic between arrays of different shapes, e.g. dividing a `(n, d)`
+  matrix by its `(n, 1)` row norms.
+
+**What I built:**
+- `day02_numpy/loops_vs_vectorized.py` — each operation written twice (pure Python lists
+  vs NumPy), a correctness check that both agree (`np.allclose`), and a best-of-N timer.
+  - **Cosine similarity:** single vectors, plus a query-vs-corpus matrix done by
+    normalising rows with broadcasting and then a single `@`.
+  - **Softmax:** numerically stable (subtract the max before `exp`), row-wise via `axis=-1`.
+  - **Matmul:** triple loop in i-k-j order vs `a @ b`.
+
+**Results** (best of 5, dim=384, size=150, on my machine):
+
+| Operation | Python loop | NumPy | Speedup |
+| --- | ---: | ---: | ---: |
+| cosine, one vector pair (384,) | 39.6 µs | 6.1 µs | 6.5x |
+| cosine, (15, 384) vs (150, 384) | 95.1 ms | 336.8 µs | 282x |
+| softmax (150, 1000) | 23.8 ms | 4.6 ms | 5.2x |
+| matmul (150, 150) @ (150, 150) | 205.1 ms | 307.6 µs | 667x |
+
+**Takeaways:**
+- The speedup grows with how much work happens per Python-level call. On one small vector,
+  NumPy's per-call overhead eats most of the gain. Matmul, with O(n³) work in one
+  call to optimized BLAS, gains the most.
+- Softmax gains least: the time is mostly spent in `exp`, which costs about the same per
+  element either way.
+- Batch the work: computing a whole similarity matrix with one `@` beats looping over pairs.
+- Always check the fast version against the simple one before trusting the timing.
+
+**Try it:**
+```bash
+uv run python day02_numpy/loops_vs_vectorized.py
+uv run python day02_numpy/loops_vs_vectorized.py --size 300 --dim 768 --repeat 3
+```
+
+**Next:**
+- Look at how matmul time grows with size (O(n³)) for loops vs NumPy.
 
 ### Day 01 — 2026-11-27 — Typed JSON API client
 
