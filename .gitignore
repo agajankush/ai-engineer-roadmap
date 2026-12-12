@@ -12,6 +12,7 @@ build/
 # Env / secrets
 .env
 .env.*
+!.env.example
 
 # Editors / OS
 .vscode/

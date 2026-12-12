@@ -28,6 +28,7 @@ uv add <package>                                      # add a dependency
 | 02 | [`day02_numpy`](day02_numpy/loops_vs_vectorized.py) | Cosine similarity, softmax and matmul: Python loops vs NumPy, timed |
 | 03 | [`day03_pandas`](day03_pandas/pandas-cheat-sheet.md) | Pandas basics cheat sheet |
 | 08 | [`day08_fasapiapp`](day08_fasapiapp/) | FastAPI app; token streaming endpoint load-tested with 100 concurrent clients |
+| 09 | [`day09_postgres`](day09_postgres/) | TimescaleDB (Postgres 18) in Docker with pgvector; vector search basics |
 
 ---
 
@@ -44,6 +45,88 @@ uv add <package>                                      # add a dependency
 **Blockers / questions:**
 **Next:**
 -->
+
+### Day 09 — 2026-12-12 — Postgres, TimescaleDB and pgvector
+
+**Goal:** Run TimescaleDB locally so I can learn pgvector.
+
+**Setup** (`day09_postgres/docker/`):
+- `docker-compose.yml` runs `timescale/timescaledb-ha:pg18` (PostgreSQL 18.7). The image
+  ships with `timescaledb` 2.32, `vector` (pgvector) 0.8.7 and `vectorscale` 0.9.1.
+- `init/01-extensions.sql` enables all three the first time the database is created.
+- Credentials come from `docker/.env` (git-ignored); `.env.example` is the template.
+- Exposed on port 5432. Only one container can use a host port at a time, so stop any other
+  Postgres container first (`docker ps` shows what is running).
+
+```powershell
+cd day09_postgres/docker
+Copy-Item .env.example .env    # first time only, then set a password
+docker compose up -d
+docker compose exec db psql -U postgres -d vectordb
+```
+
+**What I built:** `day09_postgres/pgvector_basics.py` connects with `psycopg` 3 and the
+`pgvector` Python package and:
+- stores 9 toy 3-d "embeddings" in a `vector(3)` column;
+- runs top-k search with each distance operator: `<->` L2, `<=>` cosine distance,
+  `<#>` negative inner product;
+- checks that `1 - (a <=> b)` equals my NumPy cosine similarity from Day 02;
+- creates an HNSW index (`vector_cosine_ops`) and uses `EXPLAIN` to show the planner
+  using it.
+
+**What I learned:**
+- `<=>` returns cosine *distance*, not similarity; `ORDER BY ... LIMIT k` gives nearest first.
+- `<#>` is the *negative* inner product, so ascending order still means "most similar first".
+- An index's operator class must match the query operator: `vector_cosine_ops` ↔ `<=>`.
+- On tiny tables Postgres skips the index; a sequential scan is cheaper there.
+- `docker-entrypoint-initdb.d` scripts run only when the data volume is new
+  (`docker compose down -v` resets it).
+
+**RAG indexing - TrailPeak Gear support assistant:**
+- Use case: a customer-support assistant for a made-up outdoor gear store. Customers ask
+  questions; the app retrieves the matching help-centre articles to answer from.
+- `day09_postgres/data/trailpeak_help_center.csv`: 30 articles (`doc_id, category, title,
+  content`) covering shipping, returns, warranty, sizing, product care, orders and membership.
+- `day09_postgres/app/insert_vectors.py`: loads and validates the CSV, embeds title + body
+  with a local model (`BAAI/bge-small-en-v1.5` via `fastembed`, 384 dims, no API key),
+  upserts into `support_articles` (`embedding vector(384)` + HNSW cosine index), then runs
+  a test search.
+- Re-running is safe: rows are upserted on `doc_id`. `--recreate` rebuilds the table.
+
+```powershell
+uv run python day09_postgres/app/insert_vectors.py
+uv run python day09_postgres/app/insert_vectors.py --query "how long until I get my money back"
+```
+
+Test searches (top hit, cosine similarity):
+
+| Question | Top article |
+| --- | --- |
+| Can I return hiking boots I already wore on a trail? | KB-008 Returning used or worn items (0.78) |
+| my jacket isn't waterproof anymore | KB-021 Washing waterproof jackets (0.78) |
+| how long until I get my money back | KB-010 Refund timing (0.82) |
+| what size backpack do I need | KB-019 Backpack torso length (0.82) |
+
+**Search 1,000 articles:**
+- The code is split into `models.py` (dataclasses), `vector_store.py` (a `VectorStore` class
+  with all the database code) and the scripts that use it.
+- `generate_articles.py` keeps the 30 originals and adds 970 template-generated articles
+  (25 products x 40 topics), written to `data/trailpeak_help_center_1000.csv`.
+- `search.py` embeds a question and returns the top-k nearest articles. It runs interactively
+  if no question is given.
+- With 1,000 rows, embedding takes about 14 s on CPU and a search about 3 ms. `EXPLAIN` shows
+  `Index Scan using support_articles_embedding_hnsw`.
+
+```powershell
+uv run python day09_postgres/app/generate_articles.py
+uv run python day09_postgres/app/insert_vectors.py --csv day09_postgres/data/trailpeak_help_center_1000.csv --recreate
+uv run python day09_postgres/app/search.py "my tent zipper broke" --k 5
+```
+
+**Next:**
+- Retrieval + generation: embed the question, fetch the top-k articles, and have Claude
+  answer only from them, citing the `doc_id`s.
+- Try a `diskann` index from pgvectorscale.
 
 ### Day 08 — 2026-12-12 — FastAPI streaming and concurrency
 

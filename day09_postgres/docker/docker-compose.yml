@@ -1,0 +1,34 @@
+# Day 09 - TimescaleDB (PostgreSQL 18) with pgvector + pgvectorscale
+#
+#   cd day09_postgres/docker
+#   Copy-Item .env.example .env     # first time only, then set a password
+#   docker compose up -d
+#   docker compose exec db psql -U postgres -d vectordb
+#
+# The timescaledb-ha image ships with the timescaledb, vector (pgvector) and
+# vectorscale extensions already installed; init/01-extensions.sql enables them.
+
+services:
+  db:
+    image: timescale/timescaledb-ha:pg18
+    container_name: day09-timescaledb
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in docker/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-vectordb}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # The -ha image keeps its data under /home/postgres/pgdata (not /var/lib/postgresql).
+      - pgdata:/home/postgres/pgdata
+      # SQL files here run once, the first time the data volume is created.
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  pgdata:
