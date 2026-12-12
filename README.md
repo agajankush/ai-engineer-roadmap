@@ -43,7 +43,6 @@ uv add <package>                                      # add a dependency
 **What I learned:**
 -
 **Blockers / questions:**
-**Next:**
 -->
 
 ### Day 09 — 2026-12-12 — Postgres, TimescaleDB and pgvector
@@ -122,11 +121,6 @@ uv run python day09_postgres/app/generate_articles.py
 uv run python day09_postgres/app/insert_vectors.py --csv day09_postgres/data/trailpeak_help_center_1000.csv --recreate
 uv run python day09_postgres/app/search.py "my tent zipper broke" --k 5
 ```
-
-**Next:**
-- Retrieval + generation: embed the question, fetch the top-k articles, and have Claude
-  answer only from them, citing the `doc_id`s.
-- Try a `diskann` index from pgvectorscale.
 
 ### Day 08 — 2026-12-12 — FastAPI streaming and concurrency
 
@@ -222,9 +216,6 @@ uv run python day02_numpy/loops_vs_vectorized.py
 uv run python day02_numpy/loops_vs_vectorized.py --size 300 --dim 768 --repeat 3
 ```
 
-**Next:**
-- Look at how matmul time grows with size (O(n³)) for loops vs NumPy.
-
 ### Day 01 — 2026-11-27 — Typed JSON API client
 
 **Goal:** Call a public JSON API, parse the response into typed data classes, and handle errors cleanly.
@@ -256,6 +247,3 @@ uv run python day01_typed_api_client/fetch_users.py --user-id 999    # 404 -> ex
 uv run python day01_typed_api_client/fetch_users.py --base-url http://localhost:1  # connection error
 ```
 
-**Next:**
-- Swap hand-written validation for Pydantic and compare.
-- Add retries with exponential backoff and unit tests with mocked responses.
