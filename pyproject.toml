@@ -5,6 +5,7 @@ description = "Daily hands-on exercises along an AI engineering roadmap"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi[standard]>=0.168.0",
     "httpx>=0.29.0",
     "numpy>=2.5.5",
     "pandas>=3.1.1",
@@ -26,3 +27,8 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.uv.workspace]
+members = [
+    "day08_fasapiapp",
+]

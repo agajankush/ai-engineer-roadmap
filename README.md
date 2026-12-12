@@ -27,6 +27,7 @@ uv add <package>                                      # add a dependency
 | 01 | [`day01_typed_api_client`](day01_typed_api_client/fetch_users.py) | Typed client for a public JSON API with dataclasses and error handling |
 | 02 | [`day02_numpy`](day02_numpy/loops_vs_vectorized.py) | Cosine similarity, softmax and matmul: Python loops vs NumPy, timed |
 | 03 | [`day03_pandas`](day03_pandas/pandas-cheat-sheet.md) | Pandas basics cheat sheet |
+| 08 | [`day08_fasapiapp`](day08_fasapiapp/) | FastAPI app; token streaming endpoint load-tested with 100 concurrent clients |
 
 ---
 
@@ -43,6 +44,46 @@ uv add <package>                                      # add a dependency
 **Blockers / questions:**
 **Next:**
 -->
+
+### Day 08 — 2026-12-12 — FastAPI streaming and concurrency
+
+**Goal:** Add a streaming endpoint that yields tokens one at a time, call it 100 times
+concurrently with `httpx.AsyncClient`, and measure.
+
+**What I built:**
+- `GET /stream` in `day08_fasapiapp/app/app.py`: an async generator yields one word at a
+  time as Server-Sent Events (`data: {...}` lines, ending with `data: [DONE]`), the
+  format LLM APIs use. `?delay=` sets the seconds per token (default 0.05).
+- `GET /stream-blocking`: the same thing with `time.sleep` instead of
+  `await asyncio.sleep`, to show what blocking the event loop does.
+- `day08_fasapiapp/stream_benchmark.py`: fires N concurrent requests with
+  `asyncio.gather`, reads each stream line by line, and reports wall time, throughput,
+  and p50/p95 of time-to-first-token (TTFT) and total time.
+
+**Results** (35 tokens per response, 0.05 s per token, local server):
+
+| Run | Wall time | Speedup vs sequential | TTFT p50 |
+| --- | ---: | ---: | ---: |
+| 100 concurrent, `/stream` | 2.4 s | ~94x | 251 ms |
+| 10 concurrent, `/stream` | 2.0 s | 10x | 69 ms |
+| 10 concurrent, `/stream-blocking` | 17.8 s | none (requests ran one after another) | 17.7 s |
+
+**What I learned:**
+- One request takes about 2 s; 100 at once also take about 2.4 s. While a request
+  `await`s, the event loop serves the others.
+- One blocking call inside `async def` stalls every request on the server: 10
+  "concurrent" requests took 10x as long.
+- TTFT is what a chat user feels. It rose from ~70 ms to ~250 ms at 100 clients as the
+  single event loop got busier.
+- `httpx` allows 100 connections per client by default; raise `httpx.Limits` for more.
+
+**Try it:**
+```bash
+cd day08_fasapiapp
+uv run python main.py                                  # terminal 1
+uv run python stream_benchmark.py                      # terminal 2
+uv run python stream_benchmark.py -n 10 --path /stream-blocking
+```
 
 ### Day 03 — 2026-11-29 — Pandas basics
 
